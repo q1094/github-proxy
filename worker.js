@@ -431,6 +431,13 @@ function getHomePage(domain = 'https://your-worker.workers.dev') {
                 <span class="lang-content active" data-lang="zh">基于 Cloudflare Workers 的 GitHub 加速代理服务</span>
                 <span class="lang-content" data-lang="en">GitHub Acceleration Proxy Service Based on Cloudflare Workers</span>
             </p>
+            <div style="margin-top: 1.25rem;">
+                <a href="/get-github-releases.html" class="github-link">
+                    <span>📦</span>
+                    <span class="lang-content active" data-lang="zh">获取 Releases 下载链接</span>
+                    <span class="lang-content" data-lang="en">Get Release Download Links</span>
+                </a>
+            </div>
         </header>
         
         <!-- 转换器卡片 -->
