@@ -1,4 +1,4 @@
-name = "github-proxy"
+name = "cf-github-proxy"
 main = "worker.js"
 compatibility_date = "2023-12-01"
 preview_urls = false
@@ -16,7 +16,7 @@ simple = { limit = 120, period = 60 }
 # https://developers.cloudflare.com/workers/configuration/
 
 [env.production]
-name = "github-proxy"
+name = "cf-github-proxy"
 preview_urls = false
 
 [[env.production.ratelimits]]
