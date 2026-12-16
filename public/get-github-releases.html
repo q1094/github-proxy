@@ -1,0 +1,1307 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>获取 GitHub Releases 内容与下载链接</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+        }
+
+        :root,
+        [data-theme="light"] {
+            --bg-primary: #ffffff;
+            --bg-card: #ffffff;
+            --bg-input: #f6f8fa;
+            --bg-soft: #f6f8fa;
+            --border-primary: #d0d7de;
+            --border-secondary: #e1e4e8;
+            --text-primary: #1f2328;
+            --text-secondary: #656d76;
+            --text-tertiary: #8b949e;
+            --accent: #5865f2;
+            --accent-bg: rgba(88, 101, 242, 0.06);
+            --link-color: #0969da;
+            --ok: #1a7f37;
+            --ok-bg: rgba(26, 127, 55, 0.1);
+            --warn: #9a6700;
+            --warn-bg: rgba(154, 103, 0, 0.1);
+            --err: #cf222e;
+            --err-bg: rgba(207, 34, 46, 0.08);
+            --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.06);
+            --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.08);
+        }
+
+        [data-theme="dark"] {
+            --bg-primary: #0d1117;
+            --bg-card: #161b22;
+            --bg-input: #0d1117;
+            --bg-soft: #1c2128;
+            --border-primary: #30363d;
+            --border-secondary: #21262d;
+            --text-primary: #e6edf3;
+            --text-secondary: #8b949e;
+            --text-tertiary: #6e7681;
+            --accent: #5865f2;
+            --accent-bg: rgba(88, 101, 242, 0.12);
+            --link-color: #58a6ff;
+            --ok: #3fb950;
+            --ok-bg: rgba(63, 185, 80, 0.12);
+            --warn: #d29922;
+            --warn-bg: rgba(210, 153, 34, 0.12);
+            --err: #ff7b72;
+            --err-bg: rgba(248, 81, 73, 0.12);
+            --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.3);
+            --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.4);
+        }
+
+        body {
+            min-height: 100vh;
+            padding: 28px 16px 60px;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            line-height: 1.6;
+            transition: background-color 0.3s, color 0.3s;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 1080px;
+            margin: 0 auto;
+        }
+
+        .theme-toggle {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            width: 42px;
+            height: 42px;
+            background: var(--bg-card);
+            border: 1px solid var(--border-primary);
+            border-radius: 12px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: var(--shadow-sm);
+            z-index: 10;
+        }
+
+        .theme-toggle:hover {
+            border-color: var(--accent);
+        }
+
+        .theme-toggle svg {
+            width: 20px;
+            height: 20px;
+            fill: var(--text-secondary);
+        }
+
+        .theme-toggle .icon-sun { display: none; }
+        [data-theme="dark"] .theme-toggle .icon-sun { display: block; }
+        [data-theme="dark"] .theme-toggle .icon-moon { display: none; }
+
+        header {
+            margin-bottom: 18px;
+        }
+
+        h1 {
+            font-size: 1.75rem;
+            font-weight: 700;
+            letter-spacing: -0.3px;
+        }
+
+        .subtitle {
+            color: var(--text-secondary);
+            font-size: 0.98rem;
+            margin-top: 2px;
+        }
+
+        .back {
+            display: inline-block;
+            margin-bottom: 10px;
+            color: var(--accent);
+            text-decoration: none;
+            font-size: 0.9rem;
+        }
+
+        .back:hover { text-decoration: underline; }
+
+        .panel {
+            background: var(--bg-card);
+            border: 1px solid var(--border-primary);
+            border-radius: 14px;
+            padding: 18px;
+            box-shadow: var(--shadow-sm);
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+        }
+
+        .field { display: flex; flex-direction: column; gap: 6px; }
+
+        .label {
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+            font-weight: 600;
+        }
+
+        .hint {
+            font-size: 0.8rem;
+            font-style: normal;
+            color: var(--text-tertiary);
+            font-family: 'SFMono-Regular', Consolas, monospace;
+            min-height: 1.2em;
+        }
+
+        .hint.bad { color: var(--err); }
+
+        input[type="text"],
+        select {
+            width: 100%;
+            padding: 11px 13px;
+            background: var(--bg-input);
+            border: 1px solid var(--border-secondary);
+            border-radius: 9px;
+            color: var(--text-primary);
+            font-size: 0.95rem;
+            outline: none;
+            transition: border-color 0.2s, box-shadow 0.2s;
+        }
+
+        input[type="text"]:focus,
+        select:focus {
+            border-color: var(--accent);
+            box-shadow: 0 0 0 3px var(--accent-bg);
+        }
+
+        .row {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .row .label { min-width: 62px; }
+
+        .row select { width: auto; min-width: 90px; padding: 7px 10px; }
+
+        .btns {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 10px;
+        }
+
+        .btns button {
+            padding: 12px 10px;
+            border-radius: 10px;
+            border: 1px solid var(--border-primary);
+            background: var(--bg-soft);
+            color: var(--text-primary);
+            font-size: 0.92rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .btns button:hover {
+            border-color: var(--accent);
+            background: var(--accent-bg);
+            color: var(--accent);
+        }
+
+        .btns button.proxy {
+            border-color: rgba(88, 101, 242, 0.45);
+            color: var(--accent);
+        }
+
+        .btns button:disabled {
+            opacity: 0.5;
+            cursor: progress;
+        }
+
+        .notice {
+            margin-top: 14px;
+            display: flex;
+            gap: 10px;
+            align-items: flex-start;
+            background: var(--bg-soft);
+            border: 1px solid var(--border-secondary);
+            border-radius: 10px;
+            padding: 12px 16px;
+            font-size: 0.86rem;
+            color: var(--text-secondary);
+        }
+
+        .notice code {
+            background: var(--accent-bg);
+            padding: 1px 5px;
+            border-radius: 4px;
+            font-size: 0.9em;
+        }
+
+        /* ===== 结果区 ===== */
+        #out { margin-top: 20px; display: flex; flex-direction: column; gap: 16px; }
+
+        .result {
+            border: 1px solid var(--border-primary);
+            border-radius: 14px;
+            background: var(--bg-card);
+            box-shadow: var(--shadow-sm);
+            overflow: hidden;
+        }
+
+        .result-head {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+            padding: 12px 16px;
+            border-bottom: 1px solid var(--border-secondary);
+            background: var(--bg-soft);
+            font-size: 0.86rem;
+        }
+
+        .badge {
+            padding: 2px 9px;
+            border-radius: 999px;
+            font-size: 0.78rem;
+            font-weight: 700;
+            letter-spacing: 0.2px;
+        }
+
+        .badge.local { background: var(--accent-bg); color: var(--accent); }
+        .badge.proxy { background: var(--warn-bg); color: var(--warn); }
+        .badge.ok { background: var(--ok-bg); color: var(--ok); }
+        .badge.bad { background: var(--err-bg); color: var(--err); }
+        .badge.cached { background: var(--err-bg); color: var(--err); }
+
+        .cache-info {
+            margin-top: 14px;
+            font-size: 0.84rem;
+            color: var(--text-secondary);
+        }
+
+        .cache-info b { color: var(--warn); }
+
+        .stat { color: var(--text-secondary); }
+        .stat b { color: var(--text-primary); font-variant-numeric: tabular-nums; }
+
+        .result-head .grow { flex: 1; }
+
+        .req-url {
+            padding: 8px 16px;
+            font-family: 'SFMono-Regular', Consolas, monospace;
+            font-size: 0.76rem;
+            color: var(--text-tertiary);
+            word-break: break-all;
+            border-bottom: 1px solid var(--border-secondary);
+            background: var(--bg-card);
+        }
+
+        .result-body { padding: 14px 16px; }
+        .result-body > * + * { margin-top: 12px; }
+
+        .summary-line {
+            font-size: 0.88rem;
+            color: var(--text-secondary);
+        }
+
+        .summary-line b { color: var(--text-primary); }
+
+        .error-box {
+            background: var(--err-bg);
+            border: 1px solid var(--err);
+            border-radius: 10px;
+            padding: 12px 14px;
+            color: var(--err);
+            font-size: 0.88rem;
+            white-space: pre-wrap;
+            word-break: break-word;
+        }
+
+        /* ===== release 卡片 ===== */
+        .rel {
+            border: 1px solid var(--border-secondary);
+            border-radius: 11px;
+            padding: 12px 14px;
+            background: var(--bg-card);
+        }
+
+        .rel + .rel { margin-top: 10px; }
+
+        .rel-head {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .tag {
+            font-family: 'SFMono-Regular', Consolas, monospace;
+            font-size: 0.9rem;
+            font-weight: 700;
+            color: var(--accent);
+            background: var(--accent-bg);
+            padding: 1px 8px;
+            border-radius: 6px;
+        }
+
+        .rel-name {
+            font-size: 0.95rem;
+            font-weight: 600;
+            word-break: break-word;
+        }
+
+        .chip {
+            font-size: 0.72rem;
+            padding: 1px 7px;
+            border-radius: 999px;
+            border: 1px solid var(--border-primary);
+            color: var(--text-secondary);
+        }
+
+        .chip.pre { border-color: var(--warn); color: var(--warn); }
+        .chip.draft { border-color: var(--text-tertiary); color: var(--text-tertiary); }
+
+        .rel-meta {
+            margin-top: 4px;
+            font-size: 0.86rem;
+            color: var(--text-secondary);
+        }
+
+        details.md-wrap { margin-top: 8px; }
+
+        details.md-wrap > summary {
+            cursor: pointer;
+            font-size: 0.86rem;
+            font-weight: 500;
+            color: var(--text-primary);
+            user-select: none;
+        }
+
+        details.md-wrap > summary:hover { color: var(--accent); }
+
+        .md {
+            margin-top: 8px;
+            padding: 12px 14px;
+            background: var(--bg-soft);
+            border-radius: 9px;
+            font-size: 0.93rem;
+            line-height: 1.65;
+            color: var(--text-primary);
+            max-height: 420px;
+            overflow: auto;
+            word-break: break-word;
+        }
+
+        .md>*+* { margin-top: 0.7em; }
+        .md h1, .md h2, .md h3, .md h4 { font-size: 1rem; line-height: 1.4; }
+        .md ul, .md ol { padding-left: 1.4em; }
+        .md a { color: var(--link-color); }
+        .md code {
+            background: var(--bg-card);
+            border: 1px solid var(--border-secondary);
+            padding: 1px 4px;
+            border-radius: 4px;
+            font-size: 0.88em;
+        }
+        .md pre {
+            background: var(--bg-card);
+            border: 1px solid var(--border-secondary);
+            border-radius: 8px;
+            padding: 10px;
+            overflow-x: auto;
+        }
+        .md pre code { border: none; background: none; padding: 0; }
+        .md img { max-width: 100%; }
+        .md table { border-collapse: collapse; font-size: 0.85em; }
+        .md th, .md td { border: 1px solid var(--border-secondary); padding: 4px 8px; }
+        .md blockquote {
+            border-left: 3px solid var(--border-primary);
+            padding-left: 10px;
+            color: var(--text-secondary);
+        }
+
+        .muted { color: var(--text-tertiary); }
+
+        /* ===== 附件 ===== */
+        details.assets-wrap {
+            margin-top: 6px;
+            border-top: 1px dashed var(--border-secondary);
+            padding-top: 8px;
+        }
+
+        details.assets-wrap > summary {
+            cursor: pointer;
+            font-size: 0.86rem;
+            font-weight: 500;
+            color: var(--text-primary);
+            user-select: none;
+        }
+
+        details.assets-wrap > summary:hover {
+            color: var(--accent);
+        }
+
+        .assets {
+            margin-top: 6px;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .toggle-all,
+        .toggle-md,
+        .dl-json {
+            margin-left: 8px;
+            padding: 1px 10px;
+            border: 1px solid var(--border-primary);
+            border-radius: 999px;
+            background: var(--bg-soft);
+            color: var(--text-secondary);
+            font-size: 0.79rem;
+            cursor: pointer;
+            vertical-align: 1px;
+        }
+
+        .toggle-all:hover,
+        .toggle-md:hover,
+        .dl-json:hover {
+            border-color: var(--accent);
+            color: var(--accent);
+        }
+
+        .asset {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+            font-size: 0.87rem;
+            color: var(--text-primary);
+            padding: 4px 0;
+        }
+
+        .asset-name {
+            display: flex;
+            flex-direction: column;
+            gap: 1px;
+            font-family: 'SFMono-Regular', Consolas, monospace;
+            word-break: break-all;
+            flex: 1 1 240px;
+        }
+
+        .asset-sub {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            font-family: inherit;
+            font-size: 0.79rem;
+            color: var(--text-secondary);
+        }
+
+        .asset-sub .hash {
+            font-family: 'SFMono-Regular', Consolas, monospace;
+            cursor: copy;
+        }
+
+        .asset-sub .hash:hover {
+            color: var(--accent);
+        }
+
+        .asset-sub .hash.copied {
+            color: var(--ok-color, #16a34a);
+        }
+
+        .asset-size {
+            color: var(--text-secondary);
+            font-variant-numeric: tabular-nums;
+            min-width: 62px;
+            text-align: right;
+        }
+
+        .asset-dl {
+            color: var(--text-secondary);
+            min-width: 52px;
+            text-align: right;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .asset a {
+            color: var(--link-color);
+            text-decoration: none;
+            font-size: 0.83rem;
+        }
+
+        .asset a:hover { text-decoration: underline; }
+
+        details.raw { margin-top: 10px; }
+
+        details.raw > summary {
+            cursor: pointer;
+            font-size: 0.78rem;
+            color: var(--text-tertiary);
+        }
+
+        details.raw pre {
+            margin-top: 6px;
+            max-height: 340px;
+            overflow: auto;
+            background: var(--bg-soft);
+            border: 1px solid var(--border-secondary);
+            border-radius: 9px;
+            padding: 10px;
+            font-size: 0.72rem;
+            font-family: 'SFMono-Regular', Consolas, monospace;
+            white-space: pre;
+        }
+
+        .clear-btn {
+            display: block;
+            width: max-content;
+            margin: 16px 0 0 auto;
+            background: none;
+            border: none;
+            color: var(--text-tertiary);
+            font-size: 0.82rem;
+            cursor: pointer;
+        }
+
+        .clear-btn:hover { color: var(--err); }
+
+        @media (max-width: 720px) {
+            .btns { grid-template-columns: 1fr 1fr; }
+            h1 { font-size: 1.4rem; }
+            body { padding: 16px 12px 40px; }
+            .panel { padding: 14px; }
+        }
+    </style>
+</head>
+
+<body>
+    <button class="theme-toggle" id="themeToggle" title="切换夜间模式">
+        <svg class="icon-moon" viewBox="0 0 16 16">
+            <path
+                d="M9.598 1.591a.75.75 0 0 1 .785-.175 7 7 0 1 1-8.967 8.967.75.75 0 0 1 .961-.96 5.5 5.5 0 0 0 7.22-7.832z" />
+        </svg>
+        <svg class="icon-sun" viewBox="0 0 16 16">
+            <path
+                d="M8 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM8 0a.75.75 0 0 1 .75.75v1.5a.75.75 0 0 1-1.5 0V.75A.75.75 0 0 1 8 0zm0 13a.75.75 0 0 1 .75.75v1.5a.75.75 0 0 1-1.5 0v-1.5A.75.75 0 0 1 8 13zM2.343 2.343a.75.75 0 0 1 1.061 0l1.06 1.061a.75.75 0 0 1-1.06 1.06l-1.06-1.06a.75.75 0 0 1 0-1.06zm9.193 9.193a.75.75 0 0 1 1.06 0l1.061 1.06a.75.75 0 0 1-1.06 1.061l-1.061-1.06a.75.75 0 0 1 0-1.06zM16 8a.75.75 0 0 1-.75.75h-1.5a.75.75 0 0 1 0-1.5h1.5A.75.75 0 0 1 16 8zM3 8a.75.75 0 0 1-.75.75H.75a.75.75 0 0 1 0-1.5h1.5A.75.75 0 0 1 3 8zm10.657-5.657a.75.75 0 0 1 0 1.061l-1.061 1.06a.75.75 0 1 1-1.06-1.06l1.06-1.06a.75.75 0 0 1 1.06 0zm-9.193 9.193a.75.75 0 0 1 0 1.06l-1.06 1.061a.75.75 0 1 1-1.061-1.06l1.06-1.061a.75.75 0 0 1 1.061 0z" />
+        </svg>
+    </button>
+
+    <div class="container">
+        <header>
+            <a class="back" href="/">← 返回首页</a>
+            <h1>获取 GitHub Releases 内容与下载链接</h1>
+            <p class="subtitle">输入仓库，查看各版本的说明和附件下载地址；可选直连或走代理</p>
+        </header>
+
+        <div class="panel">
+            <label class="field">
+                <span class="label">仓库 / 链接（自动提取 owner/repo）</span>
+                <input type="text" id="repoInput" list="repoHistory" spellcheck="false" autocomplete="off"
+                    placeholder="vuejs/core  ·  https://github.com/vuejs/core/releases/latest  ·  api.github.com/repos/vuejs/core" />
+                <datalist id="repoHistory"></datalist>
+                <em class="hint" id="repoHint">&nbsp;</em>
+            </label>
+
+            <label class="field">
+                <span class="label">代理前缀（默认当前站点）</span>
+                <input type="text" id="proxyInput" spellcheck="false" placeholder="https://efp.q66.de5.net" />
+                <em class="hint" id="proxyFormatHint">&nbsp;</em>
+            </label>
+
+            <div class="row">
+                <span class="label">列表条数</span>
+                <select id="perPage">
+                    <option value="10" selected>10</option>
+                    <option value="30">30</option>
+                    <option value="100">100</option>
+                </select>
+                <span class="hint" style="min-height:0">一次拉取多少个版本；附件多的大仓库数据会到 MB 级</span>
+            </div>
+
+            <div class="btns">
+                <button data-mode="local" data-kind="list">直连 · 全部版本</button>
+                <button data-mode="local" data-kind="latest">直连 · 最新版本</button>
+                <button class="proxy" data-mode="proxy" data-kind="list">走代理 · 全部版本</button>
+                <button class="proxy" data-mode="proxy" data-kind="latest">走代理 · 最新版本</button>
+            </div>
+        </div>
+
+        <div class="notice">
+            <span>ℹ️</span>
+            <span>
+                这个页面通过 GitHub 的 Releases API 读取数据，每个版本里已经包含全部附件，不需要再查一次。
+                「直连」是浏览器直接访问 <code>api.github.com</code>，可能被网络拦截；未登录时每小时最多 60 次。
+                「走代理」则经由下面填写的代理地址访问。每个附件后面有「直链」和「代理链接」两个按钮，
+                代理链接已经按本页的代理格式拼好，可以直接复制或打开。
+            </span>
+        </div>
+
+        <div class="cache-info" id="cacheInfo" hidden></div>
+
+        <div id="out"></div>
+    </div>
+
+    <script src="/marked.min.js"></script>
+    <script>
+        (function () {
+            'use strict';
+
+            // 代理地址格式：
+            //   'query' = EdgeOne 的 {前缀}/?f=<完整URL>
+            //   'path'  = Cloudflare Worker 的 {前缀}/<host>/<path>（另一种写法：{前缀}/https://host/path）
+            // 部署到 Cloudflare 时把这里改成 'path'。
+            var PROXY_FORMAT = 'path';
+
+            var $ = function (id) { return document.getElementById(id); };
+            var out = $('out');
+            var repoInput = $('repoInput');
+            var repoHint = $('repoHint');
+            var proxyInput = $('proxyInput');
+            var perPage = $('perPage');
+            var buttons = Array.prototype.slice.call(document.querySelectorAll('.btns button'));
+
+            /* ---------- 主题 ---------- */
+            var html = document.documentElement;
+            var saved = localStorage.getItem('theme');
+            if (saved) html.setAttribute('data-theme', saved);
+            else if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) html.setAttribute('data-theme', 'dark');
+            $('themeToggle').addEventListener('click', function () {
+                var next = html.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+                html.setAttribute('data-theme', next);
+                localStorage.setItem('theme', next);
+            });
+
+            /* ---------- 输入解析 ---------- */
+            // 支持：vuejs/core、https://github.com/vuejs/core[/...]、api.github.com/repos/vuejs/core、
+            //       https://efp.q66.de5.net/github.com/vuejs/core、raw.githubusercontent.com/vuejs/core/main/x
+            function parseRepo(raw) {
+                var s = (raw || '').trim();
+                if (!s) return { ok: false, empty: true };
+                s = s.replace(/^[a-z][a-z0-9+.\-]*:\/\//i, ''); // 去协议
+                s = s.replace(/^[^\/?#]*@/, '');                // 去 userinfo
+                var segs = s.split(/[\/?#]+/).filter(Boolean);
+                // 首段形如域名（含点）或 localhost 的丢弃；api 的 /repos 段丢弃
+                while (segs.length && (/\./.test(segs[0]) || /^localhost(:\d+)?$/i.test(segs[0]))) segs.shift();
+                if (segs.length && /^repos$/i.test(segs[0])) segs.shift();
+                if (segs.length < 2) return { ok: false, msg: '需要形如 owner/repo' };
+                var owner = segs[0];
+                var repo = segs[1].replace(/\.git$/i, '');
+                if (!/^[A-Za-z0-9][A-Za-z0-9-]*$/.test(owner)) return { ok: false, msg: 'owner 含非法字符：' + owner };
+                if (!/^[A-Za-z0-9._-]+$/.test(repo)) return { ok: false, msg: 'repo 含非法字符：' + repo };
+                return { ok: true, owner: owner, repo: repo, full: owner + '/' + repo };
+            }
+
+            function refreshHint() {
+                var p = parseRepo(repoInput.value);
+                if (p.empty) {
+                    var n = loadHistory().length;
+                    repoHint.textContent = '支持 owner/repo 或完整 GitHub 链接' +
+                        (n ? ' · 已有 ' + n + ' 个历史仓库（点输入框下拉选）' : '');
+                    repoHint.className = 'hint';
+                } else if (p.ok) {
+                    repoHint.textContent = '→ ' + p.full;
+                    repoHint.className = 'hint';
+                } else {
+                    repoHint.textContent = '无法解析：' + p.msg;
+                    repoHint.className = 'hint bad';
+                }
+            }
+            repoInput.addEventListener('input', refreshHint);
+            refreshHint();
+
+            var proxyFormatHint = document.getElementById('proxyFormatHint');
+            if (proxyFormatHint) {
+                proxyFormatHint.textContent = '代理请求格式：' +
+                    (PROXY_FORMAT === 'path' ? '{前缀}/api.github.com/...' : '{前缀}/?f=URL');
+            }
+
+            /* ---------- 工具 ---------- */
+            function esc(s) {
+                return String(s == null ? '' : s)
+                    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+                    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+            }
+
+            function fmtBytes(n) {
+                if (!n) return '0 B';
+                var u = ['B', 'KB', 'MB', 'GB', 'TB'], i = 0;
+                while (n >= 1024 && i < u.length - 1) { n /= 1024; i++; }
+                return (i && n < 100 ? n.toFixed(1) : Math.round(n)) + ' ' + u[i];
+            }
+
+            function fmtTime(ms) {
+                return ms < 1000 ? Math.round(ms) + ' ms' : (ms / 1000).toFixed(2) + ' s';
+            }
+
+            function fmtDate(s) {
+                if (!s) return '—';
+                try {
+                    return new Date(s).toLocaleString('zh-CN', { hour12: false });
+                } catch (e) { return s; }
+            }
+
+            // 简易消毒：去掉脚本类节点与内联事件，相对链接兜底到 github.com
+            function sanitize(htmlStr) {
+                var doc = new DOMParser().parseFromString(htmlStr, 'text/html');
+                var kill = doc.querySelectorAll('script,style,iframe,object,embed,link,meta,form,input');
+                for (var i = 0; i < kill.length; i++) kill[i].remove();
+                var all = doc.body.querySelectorAll('*');
+                for (var j = 0; j < all.length; j++) {
+                    var el = all[j];
+                    for (var k = el.attributes.length - 1; k >= 0; k--) {
+                        var a = el.attributes[k];
+                        if (/^on/i.test(a.name)) { el.removeAttribute(a.name); continue; }
+                        if ((a.name === 'href' || a.name === 'src') && /^\s*(javascript|data):/i.test(a.value) && !/^data:image\//i.test(a.value)) {
+                            el.removeAttribute(a.name);
+                        }
+                    }
+                    if (el.tagName === 'A') {
+                        var href = el.getAttribute('href');
+                        if (href && href.charAt(0) === '/') el.setAttribute('href', 'https://github.com' + href);
+                        el.setAttribute('target', '_blank');
+                        el.setAttribute('rel', 'noopener noreferrer');
+                    }
+                }
+                return doc.body.innerHTML;
+            }
+
+            function renderMd(md, repoFull, tag) {
+                if (!md || !String(md).trim()) return '<p class="muted">（该 release 没有说明正文）</p>';
+                if (typeof marked === 'undefined' || !marked.parse) {
+                    return '<pre style="white-space:pre-wrap">' + esc(md) + '</pre>';
+                }
+                try {
+                    var htmlStr = marked.parse(md, { gfm: true, breaks: true });
+                    return sanitize(htmlStr);
+                } catch (e) {
+                    return '<pre style="white-space:pre-wrap">' + esc(md) + '</pre>';
+                }
+            }
+
+            /* ---------- 请求 ---------- */
+            function apiUrl(kind, full) {
+                return 'https://api.github.com/repos/' + full + '/releases' +
+                    (kind === 'latest' ? '/latest' : '?per_page=' + perPage.value);
+            }
+
+            function proxyBase() {
+                var v = (proxyInput.value || '').trim().replace(/\/+$/, '');
+                return v || location.origin;
+            }
+
+            function proxied(url) {
+                var u = String(url || '');
+                if (PROXY_FORMAT === 'path') {
+                    return proxyBase() + '/' + u.replace(/^https?:\/\//i, '');
+                }
+                return proxyBase() + '/?f=' + encodeURIComponent(u);
+            }
+
+            /* ---------- 本地记忆（localStorage） ---------- */
+            // 1) 仓库历史：最近 12 个，输入框下拉可选，刷新后默认填上次用的
+            var HIST_KEY = 'ghrel:repos:v1';
+            var HIST_MAX = 12;
+
+            function loadHistory() {
+                try {
+                    var a = JSON.parse(localStorage.getItem(HIST_KEY) || '[]');
+                    return Array.isArray(a) ? a.filter(function (x) { return typeof x === 'string'; }) : [];
+                } catch (e) { return []; }
+            }
+
+            function renderHistory() {
+                var box = document.getElementById('repoHistory');
+                if (!box) return;
+                box.innerHTML = loadHistory().map(function (f) {
+                    return '<option value="' + esc(f) + '"></option>';
+                }).join('');
+            }
+
+            function pushHistory(full) {
+                var list = loadHistory().filter(function (x) { return x !== full; });
+                list.unshift(full);
+                try { localStorage.setItem(HIST_KEY, JSON.stringify(list.slice(0, HIST_MAX))); } catch (e) { }
+                renderHistory();
+                refreshHint();
+            }
+
+            // 2) 结果缓存：最近 10 条，超预算自动淘汰最旧的。
+            // localStorage 配额约 5 MB，Chromium 按 UTF-16 存（1 字符≈2 字节），故预算取 200 万字符。
+            var RES_KEY = 'ghrel:results:v1';
+            var RES_MAX = 10;
+            var RES_BUDGET = 2000000;
+            var RES_RAW_MAX = 600000;   // 单条响应原文超此长度就不存原文（electron 列表 1.5MB 会落到精简结构）
+            var resEntries = [];
+
+            function slimRelease(r) {
+                var body = r.body || '';
+                if (body.length > 4000) body = body.slice(0, 4000) + '\n\n…（本地缓存已截断，完整内容请重新请求）';
+                return {
+                    tag_name: r.tag_name, name: r.name, draft: r.draft, prerelease: r.prerelease,
+                    published_at: r.published_at, created_at: r.created_at,
+                    target_commitish: r.target_commitish,
+                    author: r.author ? { login: r.author.login } : null,
+                    body: body,
+                    assets: (r.assets || []).map(function (a) {
+                        return {
+                            name: a.name, size: a.size, download_count: a.download_count,
+                            digest: a.digest, created_at: a.created_at, updated_at: a.updated_at,
+                            label: a.label, state: a.state, browser_download_url: a.browser_download_url
+                        };
+                    })
+                };
+            }
+
+            function entryOf(info) {
+                var slim = Array.isArray(info.releases)
+                    ? info.releases.map(slimRelease)
+                    : (info.releases ? slimRelease(info.releases) : null);
+                var e = {
+                    mode: info.mode, kind: info.kind, full: info.full, url: info.url,
+                    status: info.status, hFetch: Math.round(info.hFetch), hTotal: Math.round(info.hTotal),
+                    size: info.size, rate: info.rate, err: info.err,
+                    doneAt: (info.doneAt instanceof Date ? info.doneAt : new Date()).toISOString(),
+                    releases: slim
+                };
+                if (info.text && info.text.length <= RES_RAW_MAX) e.raw = info.text;
+                return e;
+            }
+
+            function persistResults() {
+                var list = resEntries.slice(0, RES_MAX);
+                var str = JSON.stringify(list);
+                while (list.length > 1 && str.length > RES_BUDGET) {
+                    list.pop();
+                    str = JSON.stringify(list);
+                }
+                if (str.length > RES_BUDGET) {
+                    // 单条就超预算：丢掉原文，只留精简结构
+                    list = list.map(function (e) {
+                        var c = {};
+                        for (var k in e) { if (k !== 'raw') c[k] = e[k]; }
+                        return c;
+                    });
+                    str = JSON.stringify(list);
+                }
+                try {
+                    localStorage.setItem(RES_KEY, str);
+                } catch (err) {
+                    try { localStorage.setItem(RES_KEY, JSON.stringify(list.slice(0, 1))); } catch (e2) { }
+                }
+                return str.length;
+            }
+
+            // 单条太大就逐级瘦身：丢原文 → 截正文 → 截附件；仍然太大就不缓存
+            function shrinkEntry(e) {
+                var LIMIT = 420000;   // ≈0.8 MB 物理占用，避免一条吃掉整个配额
+                if (JSON.stringify(e).length <= LIMIT) return e;
+                delete e.raw;
+                if (JSON.stringify(e).length <= LIMIT) return e;
+                var rels = function () { return Array.isArray(e.releases) ? e.releases : [e.releases]; };
+                var rs = rels();
+                for (var i = 0; i < rs.length; i++) { if (rs[i]) rs[i].body = (rs[i].body || '').slice(0, 400); }
+                for (var cap = 60; cap >= 4; cap = Math.floor(cap / 2)) {
+                    if (JSON.stringify(e).length <= LIMIT) break;
+                    var rs2 = rels();
+                    for (var j = 0; j < rs2.length; j++) {
+                        var r = rs2[j];
+                        if (!r || !r.assets) continue;
+                        if (r.assets.length > cap) {
+                            r.assetsTotal = r.assetsTotal || r.assets.length;
+                            r.assets = r.assets.slice(0, cap);
+                        }
+                    }
+                }
+                if (JSON.stringify(e).length > LIMIT) return null;
+                return e;
+            }
+
+            function rememberResult(info) {
+                if (info.err && !info.releases) return;   // 失败结果不缓存
+                var e = shrinkEntry(entryOf(info));
+                if (!e) return;                            // 单条实在太大（如 per_page=100 的大仓库）就不缓存
+                resEntries.unshift(e);
+                persistResults();
+                showCacheInfo();
+            }
+
+            function loadCache() {
+                try {
+                    var a = JSON.parse(localStorage.getItem(RES_KEY) || '[]');
+                    return Array.isArray(a) ? a : [];
+                } catch (e) { return []; }
+            }
+
+            function infoFromEntry(e) {
+                return {
+                    status: e.status || 0, hFetch: e.hFetch || 0, hTotal: e.hTotal || 0,
+                    size: e.size || 0, rate: e.rate || '', err: e.err || '',
+                    json: e.releases, releases: e.releases, text: e.raw || '',
+                    doneAt: e.doneAt ? new Date(e.doneAt) : new Date(),
+                    mode: e.mode, kind: e.kind, full: e.full, url: e.url, cached: true
+                };
+            }
+
+            function showCacheInfo() {
+                var box = document.getElementById('cacheInfo');
+                if (!box) return;
+                var n = resEntries.length;
+                if (!n) { box.hidden = true; return; }
+                var used = 0;
+                try { used = (localStorage.getItem(RES_KEY) || '').length; } catch (e) { }
+                box.hidden = false;
+                box.innerHTML = '本地缓存：<b>' + n + '</b> 条（上限 ' + RES_MAX + ' 条），占用约 <b>' +
+                    esc(fmtBytes(used * 2)) + '</b> / 预算 ' + esc(fmtBytes(RES_BUDGET * 2)) +
+                    '（localStorage 配额约 5 MB，按 UTF-16 计）· 刷新后会自动恢复，均标红色「本地缓存」。';
+            }
+
+            function restoreResults() {
+                var list = loadCache();
+                if (!list.length) return;
+                resEntries = list.slice();
+                for (var i = list.length - 1; i >= 0; i--) {
+                    var info = infoFromEntry(list[i]);
+                    if (!info.releases) continue;
+                    prepend(info);
+                }
+                showCacheInfo();
+            }
+
+            /* ---------- 渲染 ---------- */
+            function assetRow(a, proxy) {
+                var href = a.browser_download_url || '';
+                var when = a.updated_at || a.created_at || '';
+                var sub = '';
+                if (when) {
+                    var ad = new Date(when);
+                    var short = pad2(ad.getMonth() + 1) + '-' + pad2(ad.getDate()) + ' ' +
+                        pad2(ad.getHours()) + ':' + pad2(ad.getMinutes());
+                    sub += '<span title="updated_at: ' + esc(a.updated_at || '-') + ' / created_at: ' + esc(a.created_at || '-') + '">' +
+                        esc(short) + '</span>';
+                }
+                if (a.digest) {
+                    var full = String(a.digest);
+                    var shown = full.length > 24 ? full.slice(0, 13) + '…' + full.slice(-6) : full;
+                    sub += '<span class="hash" data-digest="' + esc(full) + '" title="点击复制 ' + esc(full) + '">' + esc(shown) + '</span>';
+                }
+                if (a.label) sub += '<span>label: ' + esc(a.label) + '</span>';
+                if (a.state && a.state !== 'uploaded') sub += '<span>' + esc(a.state) + '</span>';
+                return '<div class="asset">' +
+                    '<span class="asset-name">' + esc(a.name) +
+                    (sub ? '<span class="asset-sub">' + sub + '</span>' : '') +
+                    '</span>' +
+                    '<span class="asset-size">' + esc(fmtBytes(a.size)) + '</span>' +
+                    '<span class="asset-dl">↓' + esc(a.download_count == null ? '?' : a.download_count) + '</span>' +
+                    (href ? '<a href="' + esc(href) + '" target="_blank" rel="noopener">直链</a>' : '') +
+                    (href ? '<a href="' + esc(proxied(href)) + '" target="_blank" rel="noopener">代理链接</a>' : '') +
+                    '</div>';
+            }
+
+            function releaseCard(r, full, opts) {
+                opts = opts || {};
+                var assets = r.assets || [];
+                var totalSize = 0;
+                for (var s = 0; s < assets.length; s++) totalSize += (assets[s].size || 0);
+                var assetsAll = r.assetsTotal || assets.length;
+                var trimNote = assetsAll > assets.length ? '，缓存仅存前 ' + assets.length + ' 个' : '';
+                var chips = '';
+                if (r.draft) chips += '<span class="chip draft">draft</span>';
+                if (r.prerelease) chips += '<span class="chip pre">prerelease</span>';
+                var html = '<div class="rel">' +
+                    '<div class="rel-head">' +
+                    '<span class="tag">' + esc(r.tag_name || '(无 tag)') + '</span>' +
+                    '<span class="rel-name">' + esc(r.name || '') + '</span>' + chips +
+                    '</div>' +
+                    '<div class="rel-meta">' + esc(fmtDate(r.published_at || r.created_at)) +
+                    ' · 附件 ' + assetsAll + ' 个' + (assets.length ? '（合计 ' + esc(fmtBytes(totalSize)) + esc(trimNote) + '）' : '') +
+                    (r.author && r.author.login ? ' · ' + esc(r.author.login) : '') +
+                    (r.target_commitish ? ' · ' + esc(r.target_commitish) : '') +
+                    '</div>' +
+                    '<details class="md-wrap"' + (opts.openMd ? ' open' : '') + '>' +
+                    '<summary>版本说明（' + (r.body ? r.body.length + ' 字符' : '无') + '）</summary>' +
+                    '<div class="md">' + renderMd(r.body, full, r.tag_name) + '</div>' +
+                    '</details>';
+
+                if (assets.length) {
+                    html += '<details class="assets-wrap"' + (opts.openAssets ? ' open' : '') + '>' +
+                        '<summary>附件列表（' + assets.length + ' 个 · ' + esc(fmtBytes(totalSize)) + '）</summary>' +
+                        '<div class="assets">';
+                    for (var i = 0; i < assets.length; i++) html += assetRow(assets[i]);
+                    html += '</div></details>';
+                } else {
+                    html += '<div class="rel-meta">这个版本没有附件</div>';
+                }
+
+                html += '<div class="rel-meta" style="margin-top:6px">' +
+                    '<a href="https://github.com/' + esc(full) + '/releases/tag/' + encodeURIComponent(r.tag_name || '') +
+                    '" target="_blank" rel="noopener" style="color:var(--link-color);text-decoration:none">在 GitHub 打开 →</a>' +
+                    '</div></div>';
+                return html;
+            }
+
+            function block(mode, kind, full, url, info) {
+                // info: {status, err, hFetch, hTotal, size, rate, releases, json}
+                var isList = kind === 'list';
+                var head = '<div class="result-head">' +
+                    '<span class="badge ' + mode + '">' + (mode === 'local' ? '直连' : '代理') + '</span>' +
+                    (info.cached ? '<span class="badge cached">本地缓存 · 可能不是最新数据</span>' : '') +
+                    '<span class="stat"><b>' + esc(isList ? '/releases' : '/releases/latest') + '</b></span>' +
+                    '<span class="stat">' + esc(full) + '</span>' +
+                    '<span class="badge ' + (info.err ? 'bad' : 'ok') + '">' +
+                    (info.err ? '失败' : 'HTTP ' + (info.status || '?')) + '</span>' +
+                    '<span class="stat">响应头 <b>' + esc(fmtTime(info.hFetch)) + '</b></span>' +
+                    '<span class="stat">下载完毕 <b>' + esc(fmtTime(info.hTotal)) + '</b></span>' +
+                    '<span class="stat">' + esc(fmtBytes(info.size)) + '</span>' +
+                    (info.cached && info.doneAt ? '<span class="stat">抓取于 <b>' + esc(fmtDate(info.doneAt)) + '</b></span>' : '') +
+                    '<span class="grow"></span>' +
+                    (info.rate ? '<span class="stat">限流剩余 <b>' + esc(info.rate) + '</b></span>' : '') +
+                    '</div>';
+
+                var body = '<div class="req-url">' + esc(url) + '</div><div class="result-body">';
+
+                if (info.err) {
+                    body += '<div class="error-box">' + esc(info.err) + '</div>';
+                    if (mode === 'local' && /Failed to fetch|NetworkError|网络/i.test(info.err)) {
+                        body += '<div class="summary-line">' +
+                            '「Failed to fetch」通常不是 CORS（GitHub 已返回 <code>Access-Control-Allow-Origin: *</code>），' +
+                            '而是你的网络到 api.github.com 的 DNS/TLS 连接被拦。可以改用「走代理」按钮对比；' +
+                            '也可用 <code>curl.exe --ssl-no-revoke -i https://api.github.com/repos/' + esc(full) + '/releases/latest</code> 交叉验证。' +
+                            '</div>';
+                    }
+                    if (info.status === 404 && !isList) {
+                        body += '<div class="summary-line">404 的常见原因：仓库不存在 / 仓库私有 / <b>最新版本全是 prerelease 或 draft</b>（/latest 只返回最新的正式版）。</div>';
+                    }
+                } else if (isList) {
+                    var arr = info.releases || [];
+                    var totalAssets = 0;
+                    for (var i = 0; i < arr.length; i++) totalAssets += (arr[i].assetsTotal || (arr[i].assets || []).length);
+                    body += '<div class="summary-line">共 <b>' + arr.length + '</b> 个版本，' +
+                        '<b>' + totalAssets + '</b> 个附件（附件信息已包含在返回数据里，不用再查）。' +
+                        'JSON ' + esc(fmtBytes(info.size)) + '。' +
+                        '<button class="dl-json">↓ 下载 JSON</button>' +
+                        '<button class="toggle-md">全部展开说明</button>' +
+                        '<button class="toggle-all">全部展开附件</button></div>';
+                    if (!arr.length) body += '<div class="summary-line muted">该仓库没有任何 release。</div>';
+                    for (var j = 0; j < arr.length; j++) body += releaseCard(arr[j], full, { openMd: false, openAssets: false });
+                } else {
+                    var r = info.releases;
+                    if (!r || !r.tag_name) {
+                        body += '<div class="summary-line muted">响应里没有 tag_name 字段，非预期结构。</div>';
+                    } else {
+                        body += '<div class="summary-line">最新版本：<b>' + esc(r.tag_name) + '</b>，' +
+                            '附件 <b>' + (r.assets || []).length + '</b> 个。' +
+                            'JSON ' + esc(fmtBytes(info.size)) + '。' +
+                            '<button class="dl-json">↓ 下载 JSON</button></div>';
+                        body += releaseCard(r, full, { openMd: true, openAssets: true });
+                    }
+                }
+
+                if (info.json) {
+                    body += '<details class="raw"><summary>' +
+                        (info.cached ? '缓存中的精简结构（非原始响应）' : '原始 JSON') +
+                        '（' + esc(fmtBytes(info.size)) + '）</summary>' +
+                        '<pre>' + esc(JSON.stringify(info.json, null, 2).slice(0, 200000)) + '</pre></details>';
+                } else if (info.text) {
+                    body += '<details class="raw"><summary>原始响应文本</summary><pre>' + esc(info.text.slice(0, 5000)) + '</pre></details>';
+                }
+
+                body += '</div>';
+                return '<div class="result">' + head + body + '</div>';
+            }
+
+            /* ---------- 执行 ---------- */
+            var running = 0;
+
+            function setBusy(on) {
+                running += on ? 1 : -1;
+                buttons.forEach(function (b) { b.disabled = running > 0; });
+            }
+
+            async function run(mode, kind) {
+                var p = parseRepo(repoInput.value);
+                if (!p.ok) {
+                    repoHint.textContent = p.empty ? '请先输入仓库或链接' : '无法解析：' + p.msg;
+                    repoHint.className = 'hint bad';
+                    repoInput.focus();
+                    return;
+                }
+
+                var api = apiUrl(kind, p.full);
+                var url = mode === 'proxy' ? proxied(api) : api;
+
+                setBusy(true);
+                var t0 = performance.now();
+                var info = { status: 0, hFetch: 0, hTotal: 0, size: 0, rate: '', err: '', json: null, releases: null, text: '', doneAt: null, mode: mode, kind: kind, full: p.full, url: url, cached: false };
+                try {
+                    var res = await fetch(url, {
+                        cache: 'no-store',
+                        headers: { 'Accept': 'application/vnd.github+json' }
+                    });
+                    info.status = res.status;
+                    info.hFetch = performance.now() - t0;
+                    var rl = res.headers.get('x-ratelimit-remaining');
+                    if (rl != null) info.rate = rl + '/' + (res.headers.get('x-ratelimit-limit') || '?');
+                    var txt = await res.text();
+                    info.hTotal = performance.now() - t0;
+                    info.size = new Blob([txt]).size;
+                    info.text = txt;
+                    info.doneAt = new Date();
+                    try {
+                        info.json = JSON.parse(txt);
+                    } catch (e) {
+                        info.err = 'HTTP ' + res.status + ' 但响应不是 JSON（可能被中间层改写）：\n' + txt.slice(0, 300);
+                    }
+                    if (!info.err) {
+                        if (!res.ok) {
+                            info.err = 'HTTP ' + res.status + '：' + (info.json && info.json.message ? info.json.message : txt.slice(0, 300));
+                        } else if (kind === 'list') {
+                            if (!Array.isArray(info.json)) info.err = '期望数组，实际是对象：' + JSON.stringify(info.json).slice(0, 200);
+                            else info.releases = info.json;
+                        } else {
+                            if (Array.isArray(info.json)) info.err = '期望单个对象，实际是数组';
+                            else info.releases = info.json;
+                        }
+                    }
+                } catch (e) {
+                    info.hTotal = performance.now() - t0;
+                    info.err = (e && e.name ? e.name + ': ' : '') + (e && e.message ? e.message : String(e));
+                } finally {
+                    setBusy(false);
+                }
+
+                prepend(info);
+                rememberResult(info);
+                pushHistory(p.full);
+            }
+
+            // 渲染一张结果卡并插到最前面（run 与缓存恢复共用）
+            function prepend(info) {
+                var wrap = document.createElement('div');
+                wrap.innerHTML = block(info.mode, info.kind, info.full, info.url, info);
+                var card = wrap.firstChild;
+                card.__info = info; // 挂在节点上：下载 JSON 直接用这份文本，不再发请求
+                out.insertBefore(card, out.firstChild);
+                while (out.children.length > RES_MAX) out.removeChild(out.lastChild);
+                ensureClearBtn();
+                return card;
+            }
+
+            function ensureClearBtn() {
+                var btn = document.querySelector('.clear-btn');
+                if (!btn) {
+                    btn = document.createElement('button');
+                    btn.className = 'clear-btn';
+                    btn.textContent = '清空结果与本地缓存';
+                    btn.title = '同时删除 localStorage 里的结果缓存（仓库历史保留）';
+                    btn.addEventListener('click', function () {
+                        out.innerHTML = '';
+                        resEntries = [];
+                        try { localStorage.removeItem(RES_KEY); } catch (e) { }
+                        showCacheInfo();
+                        btn.remove();
+                    });
+                    out.parentNode.insertBefore(btn, out);
+                }
+            }
+
+            buttons.forEach(function (b) {
+                b.addEventListener('click', function () { run(b.dataset.mode, b.dataset.kind); });
+            });
+
+            // 结果区：一键展开/折叠该次请求的所有「说明」或「附件列表」
+            out.addEventListener('click', function (e) {
+                var btn = e.target.closest ? e.target.closest('.toggle-all, .toggle-md') : null;
+                if (!btn) return;
+                var isMd = btn.classList.contains('toggle-md');
+                var wraps = btn.closest('.result').querySelectorAll(isMd ? 'details.md-wrap' : 'details.assets-wrap');
+                var anyOpen = Array.prototype.some.call(wraps, function (d) { return d.open; });
+                Array.prototype.forEach.call(wraps, function (d) { d.open = !anyOpen; });
+                var on = isMd ? '全部折叠说明' : '全部折叠附件';
+                var off = isMd ? '全部展开说明' : '全部展开附件';
+                btn.textContent = anyOpen ? off : on;
+            });
+
+            function pad2(n) { return (n < 10 ? '0' : '') + n; }
+
+            // 结果区：下载本次请求拿到的 JSON。直接用内存里的响应原文（info.text），不再打 GitHub / 代理
+            out.addEventListener('click', function (e) {
+                var btn = e.target.closest ? e.target.closest('.dl-json') : null;
+                if (!btn) return;
+                var info = btn.closest('.result').__info;
+                if (!info) return;
+                // 原始响应原文优先；缓存里没有原文时用精简结构重建
+                var payload = info.text || (info.releases ? JSON.stringify(info.releases, null, 2) : '');
+                if (!payload) return;
+                var d = info.doneAt instanceof Date ? info.doneAt : new Date();
+                var ts = '' + d.getFullYear() + pad2(d.getMonth() + 1) + pad2(d.getDate()) + '-' +
+                    pad2(d.getHours()) + pad2(d.getMinutes()) + pad2(d.getSeconds());
+                var kindTxt = info.kind === 'list' ? 'releases' : 'releases-latest';
+                var name = String(info.full || 'releases').replace(/\//g, '-') + '-' + kindTxt + '-' + ts + '.json';
+                var blobUrl = URL.createObjectURL(new Blob([payload], { type: 'application/json;charset=utf-8' }));
+                var a = document.createElement('a');
+                a.href = blobUrl;
+                a.download = name;
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                setTimeout(function () { URL.revokeObjectURL(blobUrl); }, 5000);
+                btn.textContent = '✓ 已保存';
+                btn.title = '已保存 ' + name + (info.text ? '' : '（由缓存精简结构重建，非原始字节）');
+                setTimeout(function () { btn.textContent = '↓ 下载 JSON'; }, 1800);
+            });
+
+            // 附件 sha256：点击复制完整 digest
+            out.addEventListener('click', function (e) {
+                var h = e.target.closest ? e.target.closest('.asset-sub .hash') : null;
+                if (!h) return;
+                var full = h.dataset.digest || '';
+                var ok = function () {
+                    h.classList.add('copied');
+                    setTimeout(function () { h.classList.remove('copied'); }, 900);
+                };
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                    navigator.clipboard.writeText(full).then(ok, ok);
+                    return;
+                }
+                var ta = document.createElement('textarea');
+                ta.value = full;
+                document.body.appendChild(ta);
+                ta.select();
+                try { document.execCommand('copy'); } catch (err) { }
+                ta.remove();
+                ok();
+            });
+
+            repoInput.addEventListener('keydown', function (e) {
+                if (e.key === 'Enter') run('local', 'latest');
+            });
+
+            // 默认值：代理前缀 = 当前站点；仓库/条数填上次用过的（没有历史才用示例）
+            proxyInput.value = location.origin;
+            var hist = loadHistory();
+            repoInput.value = hist.length ? hist[0] : 'electron/electron';
+            try {
+                var ui = JSON.parse(localStorage.getItem('ghrel:ui:v1') || '{}');
+                if (ui.perPage) perPage.value = String(ui.perPage);
+            } catch (e) { }
+            perPage.addEventListener('change', function () {
+                try { localStorage.setItem('ghrel:ui:v1', JSON.stringify({ perPage: perPage.value })); } catch (e) { }
+            });
+            renderHistory();
+            refreshHint();
+            restoreResults();
+            showCacheInfo();
+        })();
+    </script>
+</body>
+
+</html>

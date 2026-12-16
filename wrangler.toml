@@ -3,6 +3,10 @@ main = "worker.js"
 compatibility_date = "2023-12-01"
 preview_urls = false
 
+# 静态文件（releases 页面 / marked），不经过 Worker、不计 Worker 请求数
+[assets]
+directory = "./public"
+
 [[ratelimits]]
 name = "REQUEST_LIMITER"
 namespace_id = "10707001"
